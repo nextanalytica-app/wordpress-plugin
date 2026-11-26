@@ -4,7 +4,7 @@ Tags: analytics, woocommerce, privacy, cookieless, ai
 Requires at least: 6.3
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.2.0
+Stable tag: 1.2.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -25,7 +25,7 @@ This plugin connects your WordPress site to nextanalytica:
 * **AI crawlers.** With the server key, requests from AI crawlers and assistants (ChatGPT-User, ClaudeBot, PerplexityBot and others), which never run the tag, are sent from your server.
 * **For agents too.** `wp nextanalytica set na_…` sets it up without a browser.
 
-nextanalytica is free with 30 days of history. See [nextanalytica.app](https://nextanalytica.app).
+See [nextanalytica.app](https://nextanalytica.app).
 
 == Installation ==
 
@@ -94,6 +94,9 @@ Privacy policy: https://nextanalytica.app/privacy
 3. Connected: the tag is on every public page.
 
 == Changelog ==
+
+= 1.2.1 =
+* The description no longer names a history length.
 
 = 1.2.0 =
 * AI crawler hits sent to nextanalytica from your server, with the server key.

@@ -3,7 +3,7 @@
  * Plugin Name:       nextanalytica
  * Plugin URI:        https://nextanalytica.app/docs/tracking/wordpress
  * Description:       Connect your site to nextanalytica in a few clicks: the tag on every public page, consent from your cookie banner, WooCommerce orders as purchases, an optional "How did you hear about us?" at checkout, and AI crawler hits with a server key. Your agent reads the numbers.
- * Version:           1.2.0
+ * Version:           1.2.1
  * Requires at least: 6.3
  * Requires PHP:      7.4
  * Author:            nextanalytica
@@ -17,7 +17,7 @@ if (!defined('ABSPATH')) {
 	exit;
 }
 
-define('NEXTANALYTICA_VERSION', '1.2.0');
+define('NEXTANALYTICA_VERSION', '1.2.1');
 define('NEXTANALYTICA_FILE', __FILE__);
 
 require_once __DIR__ . '/includes/core.php';

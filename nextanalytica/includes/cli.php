@@ -37,7 +37,7 @@ class Nextanalytica_CLI {
 	}
 
 	/**
-	 * Sets the server key, so WooCommerce orders the browser couldn't send go from this server.
+	 * Sets the server key, so AI crawler hits and the WooCommerce orders the browser couldn't send go from this server.
 	 *
 	 * ## OPTIONS
 	 *

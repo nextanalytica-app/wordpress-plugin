@@ -1,7 +1,8 @@
 <?php
 /**
  * The plugin's settings, in one place: the project key, "wait for consent", the server key (secret, never printed),
- * the host the site was connected on (a copy elsewhere pauses), and how many orders couldn't be sent.
+ * the host the site was connected on (a copy elsewhere pauses), how many orders couldn't be sent, and whether the
+ * checkout asks "How did you hear about us?".
  */
 
 if (!defined('ABSPATH')) {
@@ -15,6 +16,7 @@ const NEXTANALYTICA_OPTIONS = array(
 	'nextanalytica_server_key_at',
 	'nextanalytica_connected_host',
 	'nextanalytica_failed_orders',
+	'nextanalytica_heard_from',
 );
 
 /** 1.0 kept the key as nextanalytica_token: copied once, then gone. */
@@ -38,6 +40,11 @@ function nextanalytica_key() {
 
 function nextanalytica_wait_for_consent() {
 	return get_option('nextanalytica_wait_for_consent') === '1';
+}
+
+/** "How did you hear about us?" at the WooCommerce checkout (woocommerce.php): off until the store turns it on. */
+function nextanalytica_ask_heard_from() {
+	return get_option('nextanalytica_heard_from') === '1';
 }
 
 /** The server key, or '' when none is saved. */

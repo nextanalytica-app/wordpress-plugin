@@ -1,8 +1,9 @@
 <?php
 /**
  * The plugin's pure parts: the keys' shapes, the tag's attributes, the small scripts it prints, the server event, the
- * Connect address and the site's host. No WordPress functions here, so `php tests/core-test.php` (beside the plugin's
- * folder) checks them alone.
+ * Connect address and the site's host, a buyer's answer to "How did you hear about us?" and its daily clean-up, and the
+ * AI crawler parts. No WordPress functions here, so `php tests/core-test.php` (beside the plugin's folder) checks them
+ * alone.
  */
 
 if (!defined('ABSPATH')) {
@@ -11,6 +12,8 @@ if (!defined('ABSPATH')) {
 
 define('NEXTANALYTICA_TAG_SRC', 'https://t.nextanalytica.app/t.js');
 define('NEXTANALYTICA_SERVER_URL', 'https://t.nextanalytica.app/s');
+/** Where AI crawler hits go (crawlers.php), with the server key. */
+define('NEXTANALYTICA_CRAWL_URL', 'https://t.nextanalytica.app/b');
 if (!defined('NEXTANALYTICA_CONNECT_URL')) {
 	/** Where Connect goes; a local copy of nextanalytica can be named in wp-config.php for development. */
 	define('NEXTANALYTICA_CONNECT_URL', 'https://nextanalytica.app/connect');
@@ -23,9 +26,12 @@ function nextanalytica_valid_key($key) {
 	return is_string($key) && preg_match('/^na_[A-Za-z0-9_-]{8,64}$/', $key) === 1;
 }
 
-/** A server key (Tracking, Keys): nask_ and 20 to 64 letters, digits, _ or -, as the edge checks it. */
+/**
+ * A server key (Tracking, Keys; the same one Segment and RudderStack use): nask_ and 20 to 64 letters, digits, _ or -,
+ * as the edge checks it. `D`: a trailing newline is no part of a key.
+ */
 function nextanalytica_valid_server_key($key) {
-	return is_string($key) && preg_match('/^nask_[A-Za-z0-9_-]{20,64}$/', $key) === 1;
+	return is_string($key) && preg_match('/^nask_[A-Za-z0-9_-]{20,64}$/D', $key) === 1;
 }
 
 /** The attributes `t.js` reads from its own line, exactly as `get_tag` writes them. */
@@ -149,4 +155,152 @@ function nextanalytica_host_state($connected, $current) {
 	}
 	$suffix = '.' . $connected;
 	return substr($current, -strlen($suffix)) === $suffix ? 'subdomain' : 'other';
+}
+
+/**
+ * A buyer's answer to "How did you hear about us?" as it is sent: without markup, on one line, up to 200 characters
+ * (as the npm package's `heardFrom` cuts it). Not valid UTF-8, or nothing left: ''.
+ */
+function nextanalytica_heard_from_answer($v) {
+	$v = trim((string) preg_replace('/\s+/u', ' ', wp_strip_all_tags((string) $v)));
+	return preg_match('/^.{0,200}/su', $v, $m) === 1 ? trim($m[0]) : '';
+}
+
+/**
+ * The answer as the tag's call `nextanalytica.track("heard_from", { answer })`, which waits in the stand-in's queue
+ * until t.js has loaded, as the order's does. JSON that can't end the script (nextanalytica_json). No answer, no script.
+ */
+function nextanalytica_heard_from_js($answer) {
+	$answer = nextanalytica_heard_from_answer($answer);
+	if ($answer === '') {
+		return '';
+	}
+	return '(function(w){var n=w.nextanalytica=w.nextanalytica||{__q:[]};'
+		. 'if(n.__q&&!n.track){n.track=function(){n.__q.push(["track",[].slice.call(arguments)])}}'
+		. 'n.track("heard_from",' . nextanalytica_json(array('answer' => $answer)) . ');})(window);';
+}
+
+/** The daily clean-up of answers whose order-received page never loaded: orders per batch, and batches per run at most. */
+const NEXTANALYTICA_PURGE_BATCH = 100;
+const NEXTANALYTICA_PURGE_BATCHES = 20;
+
+/**
+ * `wc_get_orders` arguments for one batch of orders placed more than 24 hours before `$now` that still have an answer.
+ * `meta_key` with `meta_compare`, not `meta_query`: the posts order store drops `meta_query` (and would return every
+ * order), while it passes `meta_key` and `meta_compare` on to WP_Query, and HPOS reads both forms.
+ */
+function nextanalytica_purge_query($now) {
+	return array(
+		'limit' => NEXTANALYTICA_PURGE_BATCH,
+		'type' => 'shop_order',
+		'date_created' => '<' . ((int) $now - 86400),
+		'meta_key' => '_nextanalytica_heard_from', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+		'meta_compare' => 'EXISTS',
+	);
+}
+
+/** Whether an order's stored answer is there to delete; an order without one is left alone and never saved. */
+function nextanalytica_has_heard_from($meta) {
+	return is_string($meta) && $meta !== '';
+}
+
+/** Whether to ask for another batch: the last was full and removed something, and the run has batches left. */
+function nextanalytica_purge_again($fetched, $removed, $batch) {
+	return $fetched >= NEXTANALYTICA_PURGE_BATCH && $removed > 0 && $batch + 1 < NEXTANALYTICA_PURGE_BATCHES;
+}
+
+/** What to do with the daily event on a page load: 'schedule' it with WooCommerce active, 'clear' it without, or ''. */
+function nextanalytica_purge_schedule($woocommerce_active, $scheduled) {
+	if ($woocommerce_active) {
+		return $scheduled ? '' : 'schedule';
+	}
+	return $scheduled ? 'clear' : '';
+}
+
+/**
+ * Whether a user agent is an AI crawler's or assistant's. The pattern is `AI_CRAWLER_UA` of packages/tag/src/crawlers.ts,
+ * copied as it is (apps/edge/test/bots.test.ts checks the two agree): change them together.
+ */
+function nextanalytica_is_ai_crawler($ua) {
+	return is_string($ua) && preg_match('/GPTBot|OAI-SearchBot|ChatGPT-User|ClaudeBot|Claude-SearchBot|Claude-User|PerplexityBot|Perplexity-User|Meta-ExternalAgent|Meta-ExternalFetcher|Amazonbot|MistralAI-User|Bytespider|CCBot|DuckAssistBot/i', $ua) === 1;
+}
+
+/**
+ * Cloudflare's own addresses, as it publishes them at https://www.cloudflare.com/ips-v4 and
+ * https://www.cloudflare.com/ips-v6 (checked 2026-11-20). Refresh from those two pages.
+ */
+const NEXTANALYTICA_CLOUDFLARE_RANGES = array(
+	'173.245.48.0/20', '103.21.244.0/22', '103.22.200.0/22', '103.31.4.0/22', '141.101.64.0/18', '108.162.192.0/18', '190.93.240.0/20',
+	'188.114.96.0/20', '197.234.240.0/22', '198.41.128.0/17', '162.158.0.0/15', '104.16.0.0/13', '104.24.0.0/14', '172.64.0.0/13', '131.0.72.0/22',
+	'2400:cb00::/32', '2606:4700::/32', '2803:f800::/32', '2405:b500::/32', '2405:8100::/32', '2a06:98c0::/29', '2c0f:f248::/32',
+);
+
+/** An address as packed bytes (4 or 16), an IPv4-mapped IPv6 address as its 4; false when it isn't one. */
+function nextanalytica_packed_ip($ip) {
+	$b = is_string($ip) && $ip !== '' ? @inet_pton($ip) : false;
+	if ($b !== false && strlen($b) === 16 && substr($b, 0, 12) === str_repeat("\0", 10) . "\xff\xff") {
+		return substr($b, 12);
+	}
+	return $b;
+}
+
+/** Whether an address is inside a CIDR of its own family. */
+function nextanalytica_ip_in($ip, $cidr) {
+	list($net, $len) = explode('/', $cidr, 2);
+	$a = nextanalytica_packed_ip($ip);
+	$n = nextanalytica_packed_ip($net);
+	$len = (int) $len;
+	if ($a === false || $n === false || strlen($a) !== strlen($n)) {
+		return false;
+	}
+	$bytes = intdiv($len, 8);
+	$bits = $len % 8;
+	if (substr($a, 0, $bytes) !== substr($n, 0, $bytes)) {
+		return false;
+	}
+	if ($bits === 0) {
+		return true;
+	}
+	$mask = (0xff << (8 - $bits)) & 0xff;
+	return (ord($a[$bytes]) & $mask) === (ord($n[$bytes]) & $mask);
+}
+
+/**
+ * The address to send for checking a bot: `$remote` (REMOTE_ADDR), unless the request came from one of Cloudflare's own
+ * addresses, when the bot's is Cloudflare's `CF-Connecting-IP` (`$cf`). A request from Cloudflare without a usable header
+ * gets no address (stored as unknown), never Cloudflare's own. A `CF-Connecting-IP` from anywhere else is ignored: anyone
+ * can send that header.
+ */
+function nextanalytica_client_ip($remote, $cf) {
+	$remote = is_string($remote) ? trim($remote) : '';
+	if (nextanalytica_packed_ip($remote) === false) {
+		return '';
+	}
+	foreach (NEXTANALYTICA_CLOUDFLARE_RANGES as $range) {
+		if (nextanalytica_ip_in($remote, $range)) {
+			$cf = is_string($cf) ? trim($cf) : '';
+			return nextanalytica_packed_ip($cf) !== false ? $cf : '';
+		}
+	}
+	return $remote;
+}
+
+/**
+ * One crawler hit as the body of `POST /b`, as packages/tag/src/cloudflare.ts builds it, with sender "wordpress". The path
+ * loses its query and fragment; the address is left out when there is none; fields are cut to the edge's limits so a
+ * long one never gets the hit refused.
+ */
+function nextanalytica_crawl_payload($host, $path, $status, $ua, $ip, $ts_ms, $version) {
+	$path = (string) preg_replace('/[?#].*$/s', '', (string) $path);
+	$hit = array(
+		'ts' => (int) $ts_ms,
+		'host' => substr((string) $host, 0, 253),
+		'path' => substr($path === '' ? '/' : $path, 0, 2048),
+		'status' => max(0, min(599, (int) $status)),
+		'ua' => substr((string) $ua, 0, 512),
+	);
+	if (is_string($ip) && $ip !== '') {
+		$hit['ip'] = substr($ip, 0, 64);
+	}
+	return json_encode(array('sender' => 'wordpress', 'version' => (string) $version, 'hits' => array($hit)), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
 }

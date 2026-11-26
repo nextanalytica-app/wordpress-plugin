@@ -4,7 +4,7 @@ Tags: analytics, woocommerce, privacy, cookieless, ai
 Requires at least: 6.3
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.1.0
+Stable tag: 1.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -21,6 +21,8 @@ This plugin connects your WordPress site to nextanalytica:
 * **Your cookie banner works with no code.** With the WP Consent API (Complianz, CookieYes, Cookiebot and other banners use it), the visitor's statistics answer reaches nextanalytica.
 * **WooCommerce orders as purchases.** A paid order counts once, with its number, total and currency, and keeps the channel the buyer came from.
 * **Orders the browser can't send.** With an optional server key, orders paid later (bank transfer, cash on delivery) and orders an ad blocker kept from the tag are sent from your site's server.
+* **How did you hear about us?** An optional field at the WooCommerce checkout, off until you turn it on. Your agent counts the buyers whose answer names an AI assistant.
+* **AI crawlers.** With the server key, requests from AI crawlers and assistants (ChatGPT-User, ClaudeBot, PerplexityBot and others), which never run the tag, are sent from your server.
 * **For agents too.** `wp nextanalytica set na_…` sets it up without a browser.
 
 nextanalytica is free with 30 days of history. See [nextanalytica.app](https://nextanalytica.app).
@@ -34,7 +36,9 @@ nextanalytica is free with 30 days of history. See [nextanalytica.app](https://n
 
 Prefer to paste? Under **Paste a project key instead**, paste the project key from nextanalytica (**Tracking**). From a terminal or an agent: `wp nextanalytica set na_…`.
 
-For WooCommerce orders paid later, paste a server key (nextanalytica, **Tracking** > **Keys**) under **Server key (optional)**, or run `wp nextanalytica server-key nask_…`.
+For AI crawler hits, and WooCommerce orders paid later, paste a server key (nextanalytica, **Tracking** > **Keys**) under **Server key (optional)**, or run `wp nextanalytica server-key nask_…`.
+
+To ask buyers how they heard about your store, tick **Ask at checkout** under **How did you hear about us?** (with WooCommerce).
 
 == Frequently Asked Questions ==
 
@@ -56,7 +60,17 @@ The plugin remembers the address it was connected on. On a copy at a subdomain o
 
 = Does it work with a page cache? =
 
-Yes. The tag is the same on every page; the order-received page isn't cached by WooCommerce.
+Yes. The tag is the same on every page; the order-received page isn't cached by WooCommerce. AI crawler hits are the exception: see below.
+
+= How does "How did you hear about us?" work? =
+
+Turn it on under **Settings** > **nextanalytica** and the WooCommerce checkout gets an optional field with that question, after the order notes (on the classic checkout, not the Checkout block). The buyer's answer is sent once, with the tag, from the order-received page, then deleted from the order. While WooCommerce is active, a daily clean-up deletes any answer still on an order placed more than 24 hours ago (its order-received page never loaded), whether WooCommerce keeps orders in its own tables or as posts. Removing the plugin deletes any answer left. Your agent counts the people whose answer names an AI assistant, such as ChatGPT or Claude. It's off until you turn it on.
+
+= How are AI crawlers counted? =
+
+With a server key, the plugin sends each request from an AI crawler (ChatGPT-User, ClaudeBot, PerplexityBot and the others on nextanalytica's list) to nextanalytica after your page is served. Requests from people and other bots are never sent, so people never wait for it. Under PHP-FPM or LiteSpeed the plugin finishes the bot's response before sending; elsewhere the bot's own response can wait up to half a second. Like orders, it pauses on a copy of the site at another address.
+
+Limits: a page served from a full-page cache (a caching plugin, your host's cache or a CDN) never reaches WordPress, so a crawler that gets it is not seen. For a cached site, use the Cloudflare Worker instead. The address sent for checking the bot is the one WordPress sees, or, when the request came from one of Cloudflare's own addresses, the bot's address from Cloudflare's CF-Connecting-IP header. Behind another proxy or load balancer, WordPress sees the proxy's address, and the hit is stored as unverified.
 
 == External services ==
 
@@ -64,6 +78,8 @@ This plugin connects your site to nextanalytica, a web analytics service run by 
 
 * **The tag.** Once connected, every public page loads `https://t.nextanalytica.app/t.js`, the service's script, which sends page views, clicks, forms (never what was typed), scroll, errors, page speed and the visitor's device and country to `t.nextanalytica.app`. IP addresses are used to find the country and, before consent, the day's visitor code, then dropped, never stored. Before a visitor agrees, nothing is kept on the device.
 * **WooCommerce orders.** On the order-received page, the order's number, total and currency go to the tag. With a server key set, your server sends the same, with your customer's WooCommerce id (or the order number for a guest), to `https://t.nextanalytica.app/s`.
+* **How did you hear about us?** Only when you turn it on: a buyer's answer goes to the tag from the order-received page, as an event.
+* **AI crawlers.** With a server key set, each request from an AI crawler (its user agent, the page's address and status, the time, and the crawler's IP address, used to check the bot is who it says, then dropped, never stored) goes from your server to `https://t.nextanalytica.app/b`. Requests from people are never sent.
 * **Connect.** Only when an admin clicks **Connect nextanalytica**: the browser opens `https://nextanalytica.app/connect` with your site's address and the settings page's address, and comes back with the project key.
 
 The plugin sends nothing when it's activated, and nothing about you or your admins.
@@ -78,6 +94,10 @@ Privacy policy: https://nextanalytica.app/privacy
 3. Connected: the tag is on every public page.
 
 == Changelog ==
+
+= 1.2.0 =
+* AI crawler hits sent to nextanalytica from your server, with the server key.
+* An optional "How did you hear about us?" field at the WooCommerce checkout, off until you turn it on.
 
 = 1.1.0 =
 * Connect nextanalytica: sign in and choose a project instead of pasting a key.

@@ -1,7 +1,8 @@
 <?php
 /**
- * Settings > nextanalytica: Connect (or paste a project key), then "wait for consent" and, with WooCommerce, the server
- * key. A notice on every admin screen when this copy of the site runs on another host than the one it was connected on.
+ * Settings > nextanalytica: Connect (or paste a project key), then "wait for consent", the server key (AI crawler hits,
+ * and with WooCommerce the orders the browser can't send) and, with WooCommerce, "How did you hear about us?". A notice
+ * on every admin screen when this copy of the site runs on another host than the one it was connected on.
  */
 
 if (!defined('ABSPATH')) {
@@ -39,6 +40,9 @@ function nextanalytica_save_settings() {
 	}
 	if (isset($_POST['nextanalytica_settings_form'])) {
 		update_option('nextanalytica_wait_for_consent', empty($_POST['nextanalytica_wait_for_consent']) ? '' : '1');
+		if (isset($_POST['nextanalytica_heard_from_form'])) {
+			update_option('nextanalytica_heard_from', empty($_POST['nextanalytica_heard_from']) ? '0' : '1');
+		}
 		$server = isset($_POST['nextanalytica_server_key']) ? trim(sanitize_text_field(wp_unslash($_POST['nextanalytica_server_key']))) : '';
 		if ($server !== '') {
 			if (!nextanalytica_valid_server_key($server)) {
@@ -170,11 +174,13 @@ function nextanalytica_settings_page() {
 		? __('Your cookie banner\'s answer reaches nextanalytica through the WP Consent API.', 'nextanalytica')
 		: __('Off, visits are counted without cookies until a visitor agrees. Tell the tag the answer with window.nextanalytica.consent(true).', 'nextanalytica')) . '</p></td></tr>';
 
+	// the server key: AI crawler hits on any site, and with WooCommerce the orders the browser can't send
+	$server = nextanalytica_server_key();
+	echo '<tr><th scope="row"><label for="nextanalytica_server_key">' . esc_html__('Server key (optional)', 'nextanalytica') . '</label></th><td>';
+	echo '<input id="nextanalytica_server_key" name="nextanalytica_server_key" type="password" class="regular-text code" autocomplete="off" spellcheck="false" placeholder="' . esc_attr($server ? 'nask_…' . substr($server, -4) : 'nask_…') . '">';
+	echo '<p class="description">' . esc_html__('With it, the requests of AI crawlers such as ChatGPT-User and ClaudeBot, which never run the tag, are sent from this site\'s server after the page is served. People never wait for it. Pages served from a full-page cache are not seen: use the Cloudflare Worker for those sites. In nextanalytica, under Tracking > Keys. A new server key stops the old one.', 'nextanalytica') . '</p>';
 	if (class_exists('WooCommerce')) {
-		$server = nextanalytica_server_key();
-		echo '<tr><th scope="row"><label for="nextanalytica_server_key">' . esc_html__('Server key (optional)', 'nextanalytica') . '</label></th><td>';
-		echo '<input id="nextanalytica_server_key" name="nextanalytica_server_key" type="password" class="regular-text code" autocomplete="off" spellcheck="false" placeholder="' . esc_attr($server ? 'nask_…' . substr($server, -4) : 'nask_…') . '">';
-		echo '<p class="description">' . esc_html__('With it, orders paid later (bank transfer, cash on delivery) and orders an ad blocker kept from the tag are sent from this site\'s server. In nextanalytica, under Tracking > Keys. A new server key stops the old one.', 'nextanalytica') . '</p>';
+		echo '<p class="description">' . esc_html__('WooCommerce: orders paid later (bank transfer, cash on delivery) and orders an ad blocker kept from the tag are sent from this site\'s server too.', 'nextanalytica') . '</p>';
 		$failed = (int) get_option('nextanalytica_failed_orders', 0);
 		if ($failed > 0) {
 			echo '<p class="description" style="color:#b32d2e">' . esc_html(sprintf(
@@ -183,12 +189,20 @@ function nextanalytica_settings_page() {
 				$failed
 			)) . '</p>';
 		}
-		echo '</td></tr>';
+	}
+	echo '</td></tr>';
+
+	if (class_exists('WooCommerce')) {
+		echo '<tr><th scope="row">' . esc_html__('How did you hear about us?', 'nextanalytica') . '</th><td><label>';
+		echo '<input type="hidden" name="nextanalytica_heard_from_form" value="1">';
+		echo '<input type="checkbox" name="nextanalytica_heard_from" value="1"' . checked(nextanalytica_ask_heard_from(), true, false) . '> ';
+		echo esc_html__('Ask at checkout', 'nextanalytica') . '</label>';
+		echo '<p class="description">' . esc_html__('Ask buyers this in an optional field at checkout (the classic checkout, not the Checkout block). Each answer is sent once from the order-received page, then deleted from the order. A daily clean-up deletes any answer still on an order placed more than 24 hours ago, whether WooCommerce keeps orders in its own tables or as posts, and removing the plugin deletes any left. Your agent counts the people whose answer names an AI assistant, such as ChatGPT.', 'nextanalytica') . '</p></td></tr>';
 	}
 	echo '</table>';
 	submit_button(__('Save', 'nextanalytica'));
 	echo '</form>';
-	if (class_exists('WooCommerce') && nextanalytica_server_key() !== '') {
+	if (nextanalytica_server_key() !== '') {
 		nextanalytica_button_form('nextanalytica_remove_server_key', __('Remove the server key', 'nextanalytica'), 'button-link button-link-delete');
 	}
 	echo '</div>';

@@ -4,7 +4,7 @@ Tags: analytics, woocommerce, privacy, cookieless, ai
 Requires at least: 6.3
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.2.1
+Stable tag: 1.2.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -94,6 +94,9 @@ Privacy policy: https://nextanalytica.app/privacy
 3. Connected: the tag is on every public page.
 
 == Changelog ==
+
+= 1.2.2 =
+* Five more AI crawlers sent: Meta-WebIndexer, Amzn-SearchBot, Amzn-User, MistralAI-Index and MistralAI-Training.
 
 = 1.2.1 =
 * The description no longer names a history length.

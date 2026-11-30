@@ -222,7 +222,7 @@ function nextanalytica_purge_schedule($woocommerce_active, $scheduled) {
  * copied as it is (apps/edge/test/bots.test.ts checks the two agree): change them together.
  */
 function nextanalytica_is_ai_crawler($ua) {
-	return is_string($ua) && preg_match('/GPTBot|OAI-SearchBot|ChatGPT-User|ClaudeBot|Claude-SearchBot|Claude-User|PerplexityBot|Perplexity-User|Meta-ExternalAgent|Meta-ExternalFetcher|Amazonbot|MistralAI-User|Bytespider|CCBot|DuckAssistBot/i', $ua) === 1;
+	return is_string($ua) && preg_match('/GPTBot|OAI-SearchBot|ChatGPT-User|ClaudeBot|Claude-SearchBot|Claude-User|PerplexityBot|Perplexity-User|Meta-ExternalAgent|Meta-WebIndexer|Meta-ExternalFetcher|Amazonbot|Amzn-SearchBot|Amzn-User|MistralAI-User|MistralAI-Index|MistralAI-Training|Bytespider|CCBot|DuckAssistBot/i', $ua) === 1;
 }
 
 /**
